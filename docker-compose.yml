@@ -2,6 +2,9 @@ services:
   aws-emulator:
     image: aws-emulator
     container_name: aws-emulator
+    user: "${EMULATOR_UID:-1000}:${EMULATOR_GID:-1000}"
+    environment:
+      HOME: "${EMULATOR_CONTAINER_HOME:-/home/emulator}"
     command: ["-p", "9297"]
     networks:
       aws-emulator:
@@ -12,8 +15,8 @@ services:
       - "127.0.0.1:8080:8080"
     volumes:
       - type: bind
-        source: "${USERPROFILE}/.aws/emulator"
-        target: /home/emulator/.aws/emulator
+        source: "${AWS_EMULATOR_HOME:-${USERPROFILE:-${HOME}}/.aws/emulator}"
+        target: "${EMULATOR_CONTAINER_HOME:-/home/emulator}/.aws/emulator"
     mem_limit: 2g
     memswap_limit: 2g
     restart: unless-stopped
@@ -24,7 +27,7 @@ services:
           "curl",
           "-sf",
           "--cacert",
-          "/home/emulator/.aws/emulator/9297/ca.pem",
+          "${EMULATOR_CONTAINER_HOME:-/home/emulator}/.aws/emulator/9297/ca.pem",
           "https://127.0.0.1:9297/__admin/health",
         ]
       interval: 5s
@@ -39,7 +42,7 @@ services:
       AWS_REGION: us-east-1
     volumes:
       - type: bind
-        source: "${USERPROFILE}/.aws/emulator"
+        source: "${AWS_EMULATOR_HOME:-${USERPROFILE:-${HOME}}/.aws/emulator}"
         target: /root/.aws/emulator
         read_only: true
     restart: unless-stopped
@@ -51,25 +54,26 @@ services:
   emulator-ui:
     image: ghcr.io/d33ptar00p/emulator-ui:latest
     container_name: emulator-ui
+    user: "${EMULATOR_UID:-1000}:${EMULATOR_GID:-1000}"
     ports:
       - "127.0.0.1:8081:8080"
     environment:
-      HOME: /home/emulator
-      EMULATOR_HOME: /home/emulator/.aws/emulator
+      HOME: "${EMULATOR_CONTAINER_HOME:-/home/emulator}"
+      EMULATOR_HOME: "${EMULATOR_CONTAINER_HOME:-/home/emulator}/.aws/emulator"
       EMULATOR_RELAY: "1"
       EMULATOR_RELAY_HOST: aws-emulator-{port}
       AWS_ENDPOINT_URL: https://127.0.0.1:9297
-      AWS_SHARED_CREDENTIALS_FILE: /home/emulator/.aws/emulator/9297/emulator_credentials
-      AWS_CONFIG_FILE: /home/emulator/.aws/emulator/9297/config
-      AWS_CA_BUNDLE: /home/emulator/.aws/emulator/9297/ca.pem
+      AWS_SHARED_CREDENTIALS_FILE: "${EMULATOR_CONTAINER_HOME:-/home/emulator}/.aws/emulator/9297/emulator_credentials"
+      AWS_CONFIG_FILE: "${EMULATOR_CONTAINER_HOME:-/home/emulator}/.aws/emulator/9297/config"
+      AWS_CA_BUNDLE: "${EMULATOR_CONTAINER_HOME:-/home/emulator}/.aws/emulator/9297/ca.pem"
       AWS_EC2_METADATA_DISABLED: "true"
       AWS_DISABLE_HOST_PREFIX_INJECTION: "true"
       AWS_REGION: us-east-1
       AWS_DEFAULT_REGION: us-east-1
     volumes:
       - type: bind
-        source: "${USERPROFILE}/.aws/emulator"
-        target: /home/emulator/.aws/emulator
+        source: "${AWS_EMULATOR_HOME:-${USERPROFILE:-${HOME}}/.aws/emulator}"
+        target: "${EMULATOR_CONTAINER_HOME:-/home/emulator}/.aws/emulator"
         read_only: true
     networks:
       - aws-emulator

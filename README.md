@@ -1,6 +1,6 @@
-# AWS Emulator on Windows: Docker Compose and Two UIs
+# AWS Emulator with Two Web Consoles (Windows and Linux)
 
-Windows-friendly Docker Compose setup for one AWS Emulator container with two web consoles: StackPort and Emulator UI. Both consoles connect to the same emulator and share its resources.
+Cross-platform Docker Compose setup for one AWS Emulator container with two web consoles: StackPort and Emulator UI. Both consoles connect to the same emulator and share its resources. The emulator image supports Linux `amd64` and `arm64`; Docker builds the matching official AWS Emulator package for the host architecture.
 
 This is a community setup and is not affiliated with AWS or the maintainers of the UI projects.
 
@@ -12,21 +12,33 @@ This is a community setup and is not affiliated with AWS or the maintainers of t
 
 ## Prerequisites
 
-- Docker Desktop installed and running.
-- PowerShell.
+- Docker installed and running (Docker Desktop on Windows; Docker Engine or Docker Desktop on Linux).
+- PowerShell on Windows or a Bash-compatible shell on Linux.
 - Internet access for the initial image pulls and AWS Emulator package download.
 
 ## Quick start
 
-Clone this repository and build the AWS Emulator image:
+Clone the repository and build the AWS Emulator image (Docker selects the matching `amd64` or `arm64` package):
 
-```powershell
+```sh
 git clone https://github.com/Muhammad-waqar-uit/aws-emulator-windows-setup.git
-Set-Location .\aws-emulator-windows-setup
+cd aws-emulator-windows-setup
 docker build -t aws-emulator .
 ```
 
-Create the shared folder and Docker network, then start the stack:
+Create the shared folder and Docker network, then start the stack. On Linux:
+
+```bash
+mkdir -p "$HOME/.aws/emulator"
+printf 'EMULATOR_CONTAINER_HOME=%s\nEMULATOR_UID=%s\nEMULATOR_GID=%s\n' \
+  "$HOME" "$(id -u)" "$(id -g)" > .env
+docker network inspect aws-emulator >/dev/null 2>&1 || docker network create aws-emulator
+docker compose up -d
+```
+
+The `.env` file makes the emulator use the same home-directory path and user ID inside the container as on the Linux host, so generated credentials and configuration work with local AWS tools. It is ignored by Git.
+
+On Windows PowerShell:
 
 ```powershell
 New-Item -ItemType Directory -Force "$env:USERPROFILE\.aws\emulator" | Out-Null
@@ -35,24 +47,17 @@ if ($LASTEXITCODE -ne 0) { docker network create aws-emulator }
 docker compose up -d
 ```
 
-Open the two consoles:
+Open [StackPort](http://localhost:8080) or [Emulator UI](http://localhost:8081) in your browser. The emulator API is at `https://127.0.0.1:9297`.
 
-```powershell
-Start-Process "http://localhost:8080"
-Start-Process "http://localhost:8081"
-```
+## Start the stack next time
 
-## Start it next time
+From the cloned repository directory, run this on either platform:
 
-After initial setup, open PowerShell in the cloned repository folder and run:
-
-```powershell
+```sh
 docker compose up -d
-Start-Process "http://localhost:8080"
-Start-Process "http://localhost:8081"
 ```
 
-The containers run in the background, so you can close PowerShell. Docker Desktop must be running; enable its **Start Docker Desktop when you sign in** setting to have the services return after signing in to Windows.
+Containers run in the background. On Windows, Docker Desktop must be running; enable **Start Docker Desktop when you sign in** to have the services return after signing in to Windows. On Linux, configure the Docker service to start at boot if needed.
 
 Compose starts one emulator and both consoles as background containers; you can close the terminal afterward. All published ports are bound to this computer only. The mounted folder stores emulator credentials and certificates used by the UIs.
 
@@ -76,30 +81,30 @@ StackPort and Emulator UI run in separate containers; neither is part of the AWS
 
 ## Stop, restart, or update
 
-Stop the emulator and both UIs:
+These commands work in PowerShell and Bash. Stop the emulator and both UIs:
 
-```powershell
+```sh
 docker compose down
 ```
 
 Start the full stack again:
 
-```powershell
+```sh
 docker compose up -d
 ```
 
-The emulator keeps resources in memory, so stopping, restarting, or recreating it clears those resources. Its credentials and certificates in `$env:USERPROFILE\.aws\emulator` remain available.
+The emulator keeps resources in memory, so stopping, restarting, or recreating it clears those resources. Its credentials and certificates remain in `.aws/emulator` under your home directory (Windows: `$env:USERPROFILE\.aws\emulator`; Linux: `$HOME/.aws/emulator`).
 
 To rebuild the emulator image after changing the Dockerfile or when you want a newer package:
 
-```powershell
+```sh
 docker build -t aws-emulator .
 docker compose up -d --force-recreate
 ```
 
 To update Emulator UI to the latest published image without rebuilding or restarting the emulator:
 
-```powershell
+```sh
 docker compose pull emulator-ui
 docker compose up -d emulator-ui
 ```
